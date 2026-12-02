@@ -18,7 +18,7 @@ describe("applyStagedUpdate", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     spawnDetached.mockReset();
-    process.env.NAMETAG_HOME = path.join("C:\\", "nametag-home");
+    process.env.NAMETAG_HOME = path.join(process.cwd(), ".tmp-test-home");
     exitSpy = jest.spyOn(process, "exit").mockImplementation((() => undefined) as never);
   });
 
@@ -30,11 +30,15 @@ describe("applyStagedUpdate", () => {
   });
 
   it("spawns the staged binary as helper in packaged mode and exits after delay", async () => {
-    process.argv = [process.execPath, "C:\\app\\nametag.exe"];
+    const packagedBinary = process.platform === "win32"
+      ? "C:\\app\\nametag.exe"
+      : "/app/nametag";
+    process.argv = [process.execPath, packagedBinary];
 
     await applyStagedUpdate("1.1.0");
 
-    const expectedBinary = path.join("C:\\", "nametag-home", "versions", "1.1.0", "nametag.exe");
+    const appName = process.platform === "win32" ? "nametag.exe" : "nametag";
+    const expectedBinary = path.join(process.cwd(), ".tmp-test-home", "versions", "1.1.0", appName);
     expect(spawnDetached).toHaveBeenCalledWith(expectedBinary, [
       "--apply-update",
       "--version",
@@ -49,12 +53,15 @@ describe("applyStagedUpdate", () => {
   });
 
   it("spawns current runtime with script in dev/script mode", async () => {
-    process.argv = [process.execPath, "C:\\repo\\src\\main.ts"];
+    const scriptPath = process.platform === "win32"
+      ? "C:\\repo\\src\\main.ts"
+      : "/repo/src/main.ts";
+    process.argv = [process.execPath, scriptPath];
 
     await applyStagedUpdate("1.1.0");
 
     expect(spawnDetached).toHaveBeenCalledWith(process.execPath, [
-      "C:\\repo\\src\\main.ts",
+      scriptPath,
       "--apply-update",
       "--version",
       "1.1.0",
