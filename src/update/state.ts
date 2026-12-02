@@ -7,7 +7,6 @@ export type UpdateStatus =
   | "available"
   | "downloaded"
   | "staged"
-  | "pending-switch"
   | "confirmed"
   | "failed";
 

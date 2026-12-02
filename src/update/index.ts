@@ -82,8 +82,7 @@ export async function maybeRunUpdater(): Promise<void> {
     });
 
     // Remaining implementation sequence:
-    // 1. await saveUpdateState({ ..., status: "pending-switch", ... })
-    // 2. await applyStagedUpdate(targetVersion)  // spawns helper and exits
+    // 1. await applyStagedUpdate(targetVersion)  // spawns helper and exits
     logger.info("update downloaded, verified, and staged; apply not yet implemented", {
       targetVersion,
       stagedDir,
