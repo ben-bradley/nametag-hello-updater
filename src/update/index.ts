@@ -7,9 +7,9 @@ import { checkForUpdate } from "./check.js";
 import { downloadAsset } from "./download.js";
 import { promptToInstallUpdate } from "./prompt.js";
 import { loadUpdateState, saveUpdateState } from "./state.js";
+import { stageVersion } from "./stage.js";
 import { verifySha256 } from "./verify.js";
 // Remaining implementation sequence (see stubs in this directory):
-// import { stageVersion } from "./stage.js";
 // import { applyStagedUpdate } from "./apply.js";
 
 export async function maybeRunUpdater(): Promise<void> {
@@ -66,25 +66,27 @@ export async function maybeRunUpdater(): Promise<void> {
     await verifySha256(stagingPath, result.asset.sha256);
     logger.info("update asset verified", { targetVersion, stagingPath });
 
+    const stagedDir = await stageVersion(stagingPath, targetVersion);
+    logger.info("update staged", { targetVersion, stagedDir });
+
     await saveUpdateState({
       ...state,
-      status: "downloaded",
+      status: "staged",
       currentVersion: APP_VERSION,
       targetVersion,
       targetUrl: result.asset.url,
       targetSha256: result.asset.sha256,
-      stagedPath: stagingPath,
+      stagedPath: stagedDir,
       lastCheckedAt: new Date().toISOString(),
       lastError: undefined,
     });
 
     // Remaining implementation sequence:
-    // 1. stagedPath = await stageVersion(stagingPath, targetVersion)
-    // 2. await saveUpdateState({ ..., status: "pending-switch", ... })
-    // 3. await applyStagedUpdate(targetVersion)  // spawns helper and exits
-    logger.info("update downloaded and verified; stage/apply not yet implemented", {
+    // 1. await saveUpdateState({ ..., status: "pending-switch", ... })
+    // 2. await applyStagedUpdate(targetVersion)  // spawns helper and exits
+    logger.info("update downloaded, verified, and staged; apply not yet implemented", {
       targetVersion,
-      stagingPath,
+      stagedDir,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
