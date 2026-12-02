@@ -1,6 +1,6 @@
 export const UPDATE_CONFIG = {
   // Explicit build-time config: set these for your release repo.
-  owner: "your-org",
+  owner: "ben-bradley",
   repo: "nametag-hello-updater",
   channel: "stable",
 

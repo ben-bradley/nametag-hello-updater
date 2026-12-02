@@ -93,8 +93,8 @@ Configure the release target in `src/update/config.ts`:
 
 ```ts
 export const UPDATE_CONFIG = {
-  owner: "your-org",
-  repo: "your-repo",
+  owner: "ben-bradley",
+  repo: "nametag-hello-updater",
   channel: "stable",
   ...
 };
