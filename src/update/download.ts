@@ -114,7 +114,7 @@ export async function downloadAsset(
 }
 
 async function fsyncFile(filePath: string): Promise<void> {
-  const handle = await fs.open(filePath, "r");
+  const handle = await fs.open(filePath, "r+");
   try {
     await handle.sync();
   } finally {
