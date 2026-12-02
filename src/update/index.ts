@@ -11,10 +11,26 @@ import { loadUpdateState, saveUpdateState } from "./state.js";
 import { stageVersion } from "./stage.js";
 import { verifySha256 } from "./verify.js";
 
+/**
+ * Runs the updater state machine after normal app startup.
+ *
+ * Stage progression:
+ *   idle/available -> check manifest/signature
+ *   available      -> user approves install
+ *   downloaded     -> asset downloaded to staging (transient; we verify immediately)
+ *   verified       -> SHA-256 matches manifest
+ *   staged         -> version extracted/copied into versions/<target> with .complete
+ *   handoff        -> applyStagedUpdate spawns helper and exits this process
+ *
+ * Startup recovery (separate module) handles post-handoff states:
+ *   staged + target == APP_VERSION -> confirm after successful startup
+ *   too many failed boots          -> roll back to previous version
+ */
 export async function maybeRunUpdater(): Promise<void> {
   const state = await loadUpdateState(APP_VERSION);
 
   try {
+    // Stage 1: Check - fetch and verify signed manifest, select platform asset.
     logger.info("checking for updates", { currentVersion: APP_VERSION });
     const result = await checkForUpdate(APP_VERSION);
 
@@ -30,6 +46,7 @@ export async function maybeRunUpdater(): Promise<void> {
       return;
     }
 
+    // Stage 2: Approval - require explicit user consent before mutating install state.
     const targetVersion = result.manifest.version;
     logger.info("update available", { currentVersion: APP_VERSION, targetVersion });
 
@@ -48,6 +65,7 @@ export async function maybeRunUpdater(): Promise<void> {
       return;
     }
 
+    // Stage 3: Download - stream artifact to staging/<version>-<asset>.part, then rename.
     const stagingDir = getStagingDir();
     const assetName =
       path.basename(new URL(result.asset.url).pathname) || `update-${targetVersion}.bin`;
@@ -62,12 +80,15 @@ export async function maybeRunUpdater(): Promise<void> {
       },
     });
 
+    // Stage 4: Verify - confirm downloaded bytes match the manifest SHA-256.
     await verifySha256(stagingPath, result.asset.sha256);
     logger.info("update asset verified", { targetVersion, stagingPath });
 
+    // Stage 5: Stage - place verified artifact into versions/<target> with .complete marker.
     const stagedDir = await stageVersion(stagingPath, targetVersion);
     logger.info("update staged", { targetVersion, stagedDir });
 
+    // Persist staged state before handoff so startup recovery can confirm or roll back.
     await saveUpdateState({
       ...state,
       status: "staged",
@@ -82,8 +103,11 @@ export async function maybeRunUpdater(): Promise<void> {
       bootAttempts: 0,
     });
 
+    // Stage 6: Apply/handoff - spawn helper, wait for old process exit, switch current, relaunch.
+    // The helper exits this process; startup recovery confirms after the new version boots.
     await applyStagedUpdate(targetVersion);
   } catch (err) {
+    // Any failure keeps the current version running and records the error for diagnostics.
     const message = err instanceof Error ? err.message : String(err);
     await saveUpdateState({
       ...state,
