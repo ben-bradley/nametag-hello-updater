@@ -12,6 +12,7 @@ const port = Number(readArg("--port") ?? process.env.PORT ?? 8787);
 const host = readArg("--host") ?? process.env.HOST ?? "127.0.0.1";
 const dirArg = readArg("--dir") ?? "fixtures/dev-release";
 const rootDir = path.resolve(process.cwd(), dirArg);
+const throttleBps = Number(readArg("--throttle-bps") ?? process.env.THROTTLE_BPS ?? 0);
 
 if (!Number.isInteger(port) || port <= 0) {
   throw new Error(`Invalid --port: ${port}`);
@@ -46,14 +47,46 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = mimeTypes[ext] ?? "application/octet-stream";
-    const data = fs.readFileSync(filePath);
+    const stat = fs.statSync(filePath);
     res.writeHead(200, {
       "Content-Type": contentType,
-      "Content-Length": data.length,
+      "Content-Length": stat.size,
       "Cache-Control": "no-store",
     });
-    res.end(data);
-    console.log(`${req.method ?? "GET"} ${pathname} -> 200`);
+
+    if (!Number.isFinite(throttleBps) || throttleBps <= 0) {
+      fs.createReadStream(filePath).pipe(res);
+      console.log(`${req.method ?? "GET"} ${pathname} -> 200`);
+      return;
+    }
+
+    const stream = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
+    let bytesSent = 0;
+    const startedAt = Date.now();
+
+    stream.on("data", (chunk: Buffer | string) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytesSent += buf.length;
+      res.write(buf);
+
+      const elapsedMs = Date.now() - startedAt;
+      const expectedMs = (bytesSent / throttleBps) * 1000;
+      const sleepMs = expectedMs - elapsedMs;
+      if (sleepMs > 10) {
+        stream.pause();
+        setTimeout(() => stream.resume(), sleepMs);
+      }
+    });
+
+    stream.on("end", () => {
+      res.end();
+      console.log(`${req.method ?? "GET"} ${pathname} -> 200 (throttled ${throttleBps} B/s)`);
+    });
+
+    stream.on("error", (err) => {
+      res.destroy(err);
+      console.error(`${req.method ?? "GET"} ${pathname} -> stream error`, err.message);
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     res.writeHead(500).end(message);
