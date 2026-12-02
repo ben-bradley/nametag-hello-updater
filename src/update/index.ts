@@ -7,8 +7,8 @@ import { checkForUpdate } from "./check.js";
 import { downloadAsset } from "./download.js";
 import { promptToInstallUpdate } from "./prompt.js";
 import { loadUpdateState, saveUpdateState } from "./state.js";
+import { verifySha256 } from "./verify.js";
 // Remaining implementation sequence (see stubs in this directory):
-// import { verifySha256 } from "./verify.js";
 // import { stageVersion } from "./stage.js";
 // import { applyStagedUpdate } from "./apply.js";
 
@@ -63,6 +63,9 @@ export async function maybeRunUpdater(): Promise<void> {
       },
     });
 
+    await verifySha256(stagingPath, result.asset.sha256);
+    logger.info("update asset verified", { targetVersion, stagingPath });
+
     await saveUpdateState({
       ...state,
       status: "downloaded",
@@ -76,11 +79,11 @@ export async function maybeRunUpdater(): Promise<void> {
     });
 
     // Remaining implementation sequence:
-    // 1. verifySha256(stagingPath, result.asset.sha256) + verify manifest signature
+    // 1. Verify manifest signature (manifest.json.sig) before trusting manifest
     // 2. stagedPath = await stageVersion(stagingPath, targetVersion)
     // 3. await saveUpdateState({ ..., status: "pending-switch", ... })
     // 4. await applyStagedUpdate(targetVersion)  // spawns helper and exits
-    logger.info("update downloaded; verify/stage/apply not yet implemented", {
+    logger.info("update downloaded and verified; stage/apply not yet implemented", {
       targetVersion,
       stagingPath,
     });
