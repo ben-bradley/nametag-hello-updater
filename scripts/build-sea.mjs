@@ -9,6 +9,7 @@ function arg(name, fallback) {
 
 const outName = arg("--out", process.platform === "win32" ? "nametag.exe" : "nametag");
 const root = process.cwd();
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const distDir = path.join(root, "dist", "sea");
 const bundlePath = path.join(distDir, "main.cjs");
 const blobPath = path.join(distDir, "sea-prep.blob");
@@ -17,14 +18,15 @@ const outPath = path.resolve(root, outName);
 
 fs.mkdirSync(distDir, { recursive: true });
 
-run("npx", [
-  "esbuild",
+run(process.execPath, [
+  path.join(root, "node_modules", "esbuild", "bin", "esbuild"),
   "src/main.ts",
   "--bundle",
   "--platform=node",
   "--format=cjs",
   "--outfile=" + bundlePath,
   "--target=node22",
+  "--define:__APP_VERSION__=" + JSON.stringify(pkg.version),
   "--log-level=warning",
 ]);
 
@@ -35,6 +37,7 @@ fs.writeFileSync(
 
 run(process.execPath, ["--experimental-sea-config", configPath]);
 
+fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.copyFileSync(process.execPath, outPath);
 if (process.platform !== "win32") fs.chmodSync(outPath, 0o755);
 
@@ -47,7 +50,7 @@ if (process.platform === "darwin") {
 }
 
 const postjectArgs = [
-  "postject",
+  path.join(root, "node_modules", "postject", "dist", "cli.js"),
   outPath,
   "NODE_SEA_BLOB",
   blobPath,
@@ -59,7 +62,7 @@ if (process.platform === "darwin") {
   postjectArgs.push("--macho-segment-name", "NODE_SEA");
 }
 
-run("npx", postjectArgs);
+run(process.execPath, postjectArgs);
 
 if (process.platform === "darwin") {
   try {
@@ -73,5 +76,5 @@ console.log(`Built SEA binary: ${outPath}`);
 
 function run(cmd, args) {
   console.log(`> ${cmd} ${args.join(" ")}`);
-  execFileSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32" });
+  execFileSync(cmd, args, { stdio: "inherit" });
 }
