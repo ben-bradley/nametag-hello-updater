@@ -1,6 +1,8 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { readJsonIfExists, writeJsonAtomic } from "../platform/fs.js";
+import { getCurrentPointerFile, getVersionsDir } from "../platform/paths.js";
 import { spawnDetached, waitForProcessExit } from "../platform/process.js";
-import { writeJsonAtomic } from "../platform/fs.js";
-import { getCurrentPointerFile } from "../platform/paths.js";
 import { logger } from "../shared/logger.js";
 
 export interface ApplyUpdateArgs {
@@ -11,15 +13,20 @@ export interface ApplyUpdateArgs {
 export async function runApplyUpdateHelper(args: ApplyUpdateArgs): Promise<void> {
   logger.info("apply-update helper started", args);
 
-  // 1) Wait for the old app to exit so Windows can replace/move files safely.
+  const versionDir = path.join(getVersionsDir(), args.targetVersion);
+  const appName = process.platform === "win32" ? "nametag.exe" : "nametag";
+  const newBinary = path.join(versionDir, appName);
+  const completeMarker = path.join(versionDir, ".complete");
+
   await waitForProcessExit(args.previousPid, 30_000);
 
-  // 2) Atomically switch the current pointer. In a full implementation, verify the
-  // staged version has a .complete marker before switching.
-  await writeJsonAtomic(getCurrentPointerFile(), { version: args.targetVersion });
+  const marker = await readJsonIfExists<{ version?: string }>(completeMarker);
+  if (marker?.version !== args.targetVersion) {
+    throw new Error(`Staged version ${args.targetVersion} is missing or incomplete`);
+  }
+  await fs.access(newBinary);
 
-  // 3) Relaunch the new current version. Path resolution omitted in scaffold.
-  const newBinary = process.env.NAMETAG_LAUNCH_TARGET ?? process.execPath;
+  await writeJsonAtomic(getCurrentPointerFile(), { version: args.targetVersion });
   spawnDetached(newBinary, []);
 
   logger.info("update applied", { targetVersion: args.targetVersion });

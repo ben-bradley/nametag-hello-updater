@@ -3,14 +3,13 @@ import { getStagingDir } from "../platform/paths.js";
 import { renderDownloadProgress } from "../shared/progress.js";
 import { APP_VERSION } from "../shared/version.js";
 import { logger } from "../shared/logger.js";
+import { applyStagedUpdate } from "./apply.js";
 import { checkForUpdate } from "./check.js";
 import { downloadAsset } from "./download.js";
 import { promptToInstallUpdate } from "./prompt.js";
 import { loadUpdateState, saveUpdateState } from "./state.js";
 import { stageVersion } from "./stage.js";
 import { verifySha256 } from "./verify.js";
-// Remaining implementation sequence (see stubs in this directory):
-// import { applyStagedUpdate } from "./apply.js";
 
 export async function maybeRunUpdater(): Promise<void> {
   const state = await loadUpdateState(APP_VERSION);
@@ -81,12 +80,7 @@ export async function maybeRunUpdater(): Promise<void> {
       lastError: undefined,
     });
 
-    // Remaining implementation sequence:
-    // 1. await applyStagedUpdate(targetVersion)  // spawns helper and exits
-    logger.info("update downloaded, verified, and staged; apply not yet implemented", {
-      targetVersion,
-      stagedDir,
-    });
+    await applyStagedUpdate(targetVersion);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await saveUpdateState({
