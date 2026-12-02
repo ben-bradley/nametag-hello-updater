@@ -1,0 +1,77 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+function arg(name, fallback) {
+  const idx = process.argv.indexOf(name);
+  return idx >= 0 ? process.argv[idx + 1] : fallback;
+}
+
+const outName = arg("--out", process.platform === "win32" ? "nametag.exe" : "nametag");
+const root = process.cwd();
+const distDir = path.join(root, "dist", "sea");
+const bundlePath = path.join(distDir, "main.cjs");
+const blobPath = path.join(distDir, "sea-prep.blob");
+const configPath = path.join(distDir, "sea-config.json");
+const outPath = path.resolve(root, outName);
+
+fs.mkdirSync(distDir, { recursive: true });
+
+run("npx", [
+  "esbuild",
+  "src/main.ts",
+  "--bundle",
+  "--platform=node",
+  "--format=cjs",
+  "--outfile=" + bundlePath,
+  "--target=node22",
+  "--log-level=warning",
+]);
+
+fs.writeFileSync(
+  configPath,
+  JSON.stringify({ main: bundlePath, output: blobPath, disableExperimentalSEAWarning: true }, null, 2),
+);
+
+run(process.execPath, ["--experimental-sea-config", configPath]);
+
+fs.copyFileSync(process.execPath, outPath);
+if (process.platform !== "win32") fs.chmodSync(outPath, 0o755);
+
+if (process.platform === "darwin") {
+  try {
+    run("codesign", ["--remove-signature", outPath]);
+  } catch {
+    // best effort; binary may not be signed in all environments
+  }
+}
+
+const postjectArgs = [
+  "postject",
+  outPath,
+  "NODE_SEA_BLOB",
+  blobPath,
+  "--sentinel-fuse",
+  "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2",
+];
+
+if (process.platform === "darwin") {
+  postjectArgs.push("--macho-segment-name", "NODE_SEA");
+}
+
+run("npx", postjectArgs);
+
+if (process.platform === "darwin") {
+  try {
+    run("codesign", ["--sign", "-", outPath]);
+  } catch {
+    // best effort for local dev
+  }
+}
+
+console.log(`Built SEA binary: ${outPath}`);
+
+function run(cmd, args) {
+  console.log(`> ${cmd} ${args.join(" ")}`);
+  execFileSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32" });
+}

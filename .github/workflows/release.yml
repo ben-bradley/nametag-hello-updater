@@ -9,11 +9,25 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    # Recommended: configure a protected "release" environment with required reviewers
-    # and store MANIFEST_SIGNING_PRIVATE_KEY_PEM as an environment secret.
-    # environment: release
+  build:
+    name: Build ${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            os: linux
+            arch: x64
+            artifact: nametag-linux-x64
+          - runner: macos-latest
+            os: darwin
+            arch: arm64
+            artifact: nametag-macos-arm64
+          - runner: windows-latest
+            os: win32
+            arch: x64
+            artifact: nametag-win32-x64.exe
 
     steps:
       - name: Checkout
@@ -34,21 +48,42 @@ jobs:
       - name: Test
         run: npm test -- --runInBand
 
-      - name: Build
-        run: npm run build
+      - name: Build SEA binary
+        run: npm run build:sea -- --out dist-release/${{ matrix.artifact }}
 
-      # TODO: Replace this placeholder with real cross-platform packaging.
-      # The current updater supports single-file assets (no zip/tar extraction).
-      # Example outputs: dist-release/nametag-linux-x64-v1.2.3, nametag-win-x64-v1.2.3.exe, etc.
-      - name: Package release artifacts (placeholder)
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p dist-release
-          # Placeholder artifact for workflow wiring; replace with real packaged binaries.
-          cp dist/main.js "dist-release/nametag-linux-x64-v${VERSION}.js"
-          echo "Replace placeholder packaging with real per-platform single-file binaries."
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist-release/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  publish:
+    name: Sign manifest and publish release
+    needs: build
+    runs-on: ubuntu-latest
+    # Recommended: configure a protected "release" environment with required reviewers
+    # and store MANIFEST_SIGNING_PRIVATE_KEY_PEM as an environment secret.
+    # environment: release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
 
       - name: Write signing key
         shell: bash
@@ -59,24 +94,21 @@ jobs:
           umask 077
           printf '%s' "$MANIFEST_SIGNING_PRIVATE_KEY_PEM" > "$RUNNER_TEMP/manifest.key"
 
-      # TODO: Generate one manifest that includes all platform assets you publish.
-      # This example shows the pattern for a single asset; extend it to emit one
-      # manifest containing every OS/arch artifact.
-      - name: Generate signed manifest (placeholder single asset)
+      - name: Generate signed manifest
         shell: bash
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          ASSET="dist-release/nametag-linux-x64-v${VERSION}.js"
           BASE_URL="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}"
-          npm run dev:generate-fixture-manifest -- \
+          npm run release:manifest -- \
             --version "$VERSION" \
-            --asset "$ASSET" \
             --out dist-release \
             --base-url "$BASE_URL" \
-            --os linux \
-            --arch x64 \
-            --private-key "$RUNNER_TEMP/manifest.key"
+            --private-key "$RUNNER_TEMP/manifest.key" \
+            --key-id "release-1" \
+            --asset "dist-release/nametag-linux-x64:linux:x64" \
+            --asset "dist-release/nametag-macos-arm64:darwin:arm64" \
+            --asset "dist-release/nametag-win32-x64.exe:win32:x64"
 
       - name: Cleanup signing key
         if: always()

@@ -17,6 +17,14 @@ MCowBQYDK2VwAyEAp6rNPl0SWlaBMs9IedTxP+/sAP44cBF3PmCYx2LnCdU=
 -----END PUBLIC KEY-----
 `,
   },
+  {
+    id: "release-1",
+    algorithm: "ed25519",
+    publicKeyPem: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAe34f1OBhETd3Wf1gCk21jCM3xr2tqlk1/uduscjZdCY=
+-----END PUBLIC KEY-----
+`,
+  },
 ] as const;
 
 // Optional dev/test override. Production builds should rely on embedded keys.

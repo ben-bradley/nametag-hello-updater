@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-release/
 .DS_Store
 *.log
 *.pdf
@@ -9,3 +10,6 @@ dist/
 
 # Generated local update fixtures
 fixtures/
+
+# Local secrets
+.secrets/

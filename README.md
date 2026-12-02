@@ -109,7 +109,7 @@ export const UPDATE_CONFIG = {
 ## GitHub Actions
 
 - `.github/workflows/ci.yml` - typecheck + tests on push/PR.
-- `.github/workflows/release.yml` - tag-driven release template: build/package artifacts, generate manifest, sign manifest, publish GitHub Release assets. Packaging/build steps are intentionally marked as project-specific placeholders.
+- `.github/workflows/release.yml` - tag-driven release workflow: builds Node SEA single-file binaries on a platform matrix (Linux x64, macOS arm64, Windows x64), generates a signed multi-asset `manifest.json`, and publishes assets to the GitHub Release. Requires `MANIFEST_SIGNING_PRIVATE_KEY_PEM` secret.
 
 ## Project layout
 
