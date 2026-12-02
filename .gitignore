@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+*.pdf
+
+# Local runtime/install state created by the updater scaffold
+.nametag-hello/
+
+# Generated local update fixtures
+fixtures/
