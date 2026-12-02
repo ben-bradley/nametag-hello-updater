@@ -1,11 +1,19 @@
 import { runApp } from "./app/run-app.js";
 import { runApplyUpdateHelper } from "./update/helper.js";
 import { maybeRunUpdater } from "./update/index.js";
+import {
+  bootstrapInstall,
+  isPackagedBinary,
+  isRunningAsLauncher,
+  isRunningFromInstallVersions,
+  runLauncher,
+} from "./update/launcher.js";
 import { beginStartupRecovery, confirmUpdateOnStartup } from "./update/recovery.js";
 import { logger } from "./shared/logger.js";
 
 async function main(): Promise<void> {
-  const args = new Set(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const args = new Set(argv);
 
   // Helper mode: invoked by a staged new version to finish the swap after the old
   // process exits. This keeps Windows/macOS/Linux behavior uniform.
@@ -16,6 +24,22 @@ async function main(): Promise<void> {
       throw new Error("--apply-update requires --version <v> and --pid <pid>");
     }
     await runApplyUpdateHelper({ targetVersion: version, previousPid: pid });
+    return;
+  }
+
+  // Stable launcher: always delegate to the active version from current.json.
+  if (isRunningAsLauncher()) {
+    const code = await runLauncher(argv);
+    process.exitCode = code;
+    return;
+  }
+
+  // A packaged binary run outside the install layout bootstraps the stable
+  // install, then continues through the launcher so future updates work.
+  if (isPackagedBinary() && !isRunningFromInstallVersions()) {
+    await bootstrapInstall();
+    const code = await runLauncher(argv);
+    process.exitCode = code;
     return;
   }
 

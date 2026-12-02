@@ -39,8 +39,21 @@ Update stages in `src/update/index.ts`:
 3. **Download** - stream asset to staging with progress, size checks, fsync, atomic rename.
 4. **Verify** - SHA-256 verification against manifest.
 5. **Stage** - copy single-file asset into `versions/<version>/` and write `.complete`.
-6. **Apply/handoff** - spawn detached helper (`--apply-update --version --pid`), helper waits for old process exit, verifies staged marker, switches `current.json`, relaunches staged binary.
+6. **Apply/handoff** - spawn detached helper (`--apply-update --version --pid`), helper waits for old process exit, verifies staged marker, switches `current.json`, relaunches staged binary. If running through the stable launcher, the helper skips relaunch and the launcher restarts the active version in the same terminal.
 7. **Startup recovery** - on next startup, `beginStartupRecovery()` tracks boot attempts/rollback; after successful startup `confirmUpdateOnStartup()` marks update confirmed.
+
+## Stable launcher
+
+When a packaged release binary is run outside the install layout, it bootstraps:
+
+1. Copies itself to `NAMETAG_HOME/versions/<version>/nametag(.exe)` and marks it complete.
+2. Copies itself to the stable launcher at `NAMETAG_HOME/bin/nametag(.exe)`.
+3. Sets `current.json` to that version if no newer/equal active version is set.
+4. Runs through the stable launcher.
+
+The stable launcher always reads `current.json` and runs the active versioned binary in the same terminal. After an update handoff, the launcher detects the `current.json` change and relaunches the new active version.
+
+`NAMETAG_HOME` defaults to `%USERPROFILE%\.nametag-hello` (Windows) / `~/.nametag-hello`.
 
 ## Local update testing (no GitHub required)
 
@@ -119,7 +132,7 @@ src/
   platform/   - fs/process/path helpers
   release/    - manifest schema, signature verification, trusted keys
   shared/     - version/logger/progress helpers
-  update/     - check/download/verify/stage/apply/helper/recovery/state
+  update/     - check/download/verify/stage/apply/helper/recovery/state/launcher
 scripts/      - local fixture server and manifest generator
 test/         - Jest unit tests
 .github/      - CI/release workflows
@@ -129,7 +142,7 @@ test/         - Jest unit tests
 
 - **Single-file assets only.** `stageVersion` does not yet extract `.zip`/`.tar.gz`.
 - **Dev/tsx apply handoff is best-effort.** Packaged binaries are the clean target for self-replacement.
-- **Launcher/install layout is scaffolded.** `current.json` and versioned dirs are written, but a full production launcher/bootstrap flow needs to be finalized for installed deployments.
+- **Launcher is a scaffold.** Packaged binaries bootstrap to `NAMETAG_HOME/bin/nametag(.exe)`, install versioned binaries under `versions/`, and delegate via `current.json`. The launcher binary itself is not auto-updated after bootstrap; a production installer/updater should handle launcher upgrades and OS integration (PATH, shortcuts, code signing).
 - **No post-confirmation cleanup.** Old versions/staging artifacts are not pruned yet.
 - **No lint/format config.** Typecheck and Jest tests are configured.
 - **Manifest key rotation policy is minimal.** `keyId` is supported; rotation/revocation process should be defined for production.

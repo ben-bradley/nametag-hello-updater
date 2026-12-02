@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { writeJsonAtomic } from "../platform/fs.js";
 import { getCurrentPointerFile, getVersionsDir } from "../platform/paths.js";
-import { spawnDetached } from "../platform/process.js";
+import { spawnDetachedVisible } from "../platform/process.js";
 import { APP_VERSION } from "../shared/version.js";
 import { logger } from "../shared/logger.js";
 import { loadUpdateState, saveUpdateState } from "./state.js";
@@ -92,6 +92,6 @@ async function rollbackToVersion(version: string): Promise<void> {
   }
 
   await writeJsonAtomic(getCurrentPointerFile(), { version });
-  spawnDetached(binary, []);
+  spawnDetachedVisible(binary, []);
   setTimeout(() => process.exit(1), 250);
 }

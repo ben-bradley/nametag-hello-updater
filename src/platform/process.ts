@@ -13,6 +13,35 @@ export function spawnDetached(command: string, args: string[]): void {
   const child = spawn(command, args, {
     detached: true,
     stdio: "ignore",
+    windowsHide: true,
+  });
+  child.unref();
+}
+
+/**
+ * Relaunch a user-facing console app in a visible window. On Windows, a detached
+ * process with ignored stdio has no console; use `start` to create one.
+ */
+export function spawnDetachedVisible(command: string, args: string[]): void {
+  if (process.platform === "win32") {
+    // "Nametag Update" contains a space so Node quotes it; start treats the
+    // first quoted arg as the window title, avoiding the command-path-as-title trap.
+    const child = spawn(
+      process.env.ComSpec ?? "cmd.exe",
+      ["/d", "/s", "/c", "start", "Nametag Update", command, ...args],
+      {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: false,
+      },
+    );
+    child.unref();
+    return;
+  }
+
+  const child = spawn(command, args, {
+    detached: true,
+    stdio: "ignore",
   });
   child.unref();
 }

@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { readJsonIfExists, writeJsonAtomic } from "../platform/fs.js";
 import { getCurrentPointerFile, getVersionsDir } from "../platform/paths.js";
-import { spawnDetached, waitForProcessExit } from "../platform/process.js";
+import { spawnDetachedVisible, waitForProcessExit } from "../platform/process.js";
 import { logger } from "../shared/logger.js";
 
 export interface ApplyUpdateArgs {
@@ -27,7 +27,12 @@ export async function runApplyUpdateHelper(args: ApplyUpdateArgs): Promise<void>
   await fs.access(newBinary);
 
   await writeJsonAtomic(getCurrentPointerFile(), { version: args.targetVersion });
-  spawnDetached(newBinary, []);
 
+  if (process.env.NAMETAG_LAUNCHER === "1") {
+    logger.info("update applied; launcher will relaunch", { targetVersion: args.targetVersion });
+    return;
+  }
+
+  spawnDetachedVisible(newBinary, []);
   logger.info("update applied", { targetVersion: args.targetVersion });
 }

@@ -18,5 +18,15 @@ export async function writeJsonAtomic(file: string, value: unknown): Promise<voi
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   const data = JSON.stringify(value, null, 2);
   await fs.writeFile(tmp, data, "utf8");
-  await fs.rename(tmp, file);
+  try {
+    await fs.rename(tmp, file);
+  } catch (err: unknown) {
+    if (err && typeof err === "object" && "code" in err && (err.code === "EEXIST" || err.code === "EPERM")) {
+      await fs.rm(file, { force: true });
+      await fs.rename(tmp, file);
+      return;
+    }
+    await fs.rm(tmp, { force: true });
+    throw err;
+  }
 }

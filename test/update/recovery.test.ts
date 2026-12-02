@@ -6,9 +6,11 @@ import { APP_VERSION } from "../../src/shared/version.js";
 import { loadUpdateState, saveUpdateState } from "../../src/update/state.js";
 
 const spawnDetached = jest.fn();
+const spawnDetachedVisible = jest.fn();
 
 jest.unstable_mockModule("../../src/platform/process.js", () => ({
   spawnDetached,
+  spawnDetachedVisible,
   waitForProcessExit: jest.fn(),
 }));
 
@@ -24,6 +26,7 @@ describe("startup recovery", () => {
     originalNametagHome = process.env.NAMETAG_HOME;
     process.env.NAMETAG_HOME = tempHome;
     spawnDetached.mockReset();
+    spawnDetachedVisible.mockReset();
     exitSpy = jest.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     jest.useFakeTimers();
   });
@@ -105,7 +108,7 @@ describe("startup recovery", () => {
     ) as { version: string };
     expect(currentPointer.version).toBe(previousVersion);
 
-    expect(spawnDetached).toHaveBeenCalledWith(previousBinary, []);
+    expect(spawnDetachedVisible).toHaveBeenCalledWith(previousBinary, []);
     jest.advanceTimersByTime(250);
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
@@ -129,6 +132,7 @@ describe("startup recovery", () => {
       bootAttempts: 0,
     });
     expect(spawnDetached).not.toHaveBeenCalled();
+    expect(spawnDetachedVisible).not.toHaveBeenCalled();
   });
 });
 

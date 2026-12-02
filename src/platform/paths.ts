@@ -7,6 +7,18 @@ export function getInstallDir(): string {
   return process.env.NAMETAG_HOME ?? path.join(os.homedir(), ".nametag-hello");
 }
 
+export function getAppBinaryName(): string {
+  return process.platform === "win32" ? "nametag.exe" : "nametag";
+}
+
+export function getLauncherDir(): string {
+  return path.join(getInstallDir(), "bin");
+}
+
+export function getLauncherBinaryPath(): string {
+  return path.join(getLauncherDir(), getAppBinaryName());
+}
+
 export function getVersionsDir(): string {
   return path.join(getInstallDir(), "versions");
 }
