@@ -72,12 +72,14 @@ export async function maybeRunUpdater(): Promise<void> {
       ...state,
       status: "staged",
       currentVersion: APP_VERSION,
+      previousVersion: APP_VERSION,
       targetVersion,
       targetUrl: result.asset.url,
       targetSha256: result.asset.sha256,
       stagedPath: stagedDir,
       lastCheckedAt: new Date().toISOString(),
       lastError: undefined,
+      bootAttempts: 0,
     });
 
     await applyStagedUpdate(targetVersion);

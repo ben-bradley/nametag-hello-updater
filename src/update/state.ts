@@ -19,6 +19,8 @@ export interface UpdateState {
   stagedPath?: string;
   lastCheckedAt?: string;
   lastError?: string;
+  bootAttempts?: number;
+  previousVersion?: string;
 }
 
 export function defaultState(currentVersion: string): UpdateState {

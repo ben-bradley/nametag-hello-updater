@@ -1,6 +1,7 @@
 import { runApp } from "./app/run-app.js";
 import { runApplyUpdateHelper } from "./update/helper.js";
 import { maybeRunUpdater } from "./update/index.js";
+import { beginStartupRecovery, confirmUpdateOnStartup } from "./update/recovery.js";
 import { logger } from "./shared/logger.js";
 
 async function main(): Promise<void> {
@@ -18,8 +19,14 @@ async function main(): Promise<void> {
     return;
   }
 
+  const recovery = await beginStartupRecovery();
+  if (recovery === "rolling-back") return;
+
   // Normal program behavior.
   await runApp();
+
+  // Mark a newly launched staged version as confirmed only after startup succeeds.
+  await confirmUpdateOnStartup();
 
   // Background/self-update check. In a real app this would be scheduled with
   // jitter/backoff; here we run one check after startup.
