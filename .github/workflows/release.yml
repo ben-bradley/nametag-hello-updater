@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # Recommended: configure a protected "release" environment with required reviewers
+    # and store MANIFEST_SIGNING_PRIVATE_KEY_PEM as an environment secret.
+    # environment: release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test -- --runInBand
+
+      - name: Build
+        run: npm run build
+
+      # TODO: Replace this placeholder with real cross-platform packaging.
+      # The current updater supports single-file assets (no zip/tar extraction).
+      # Example outputs: dist-release/nametag-linux-x64-v1.2.3, nametag-win-x64-v1.2.3.exe, etc.
+      - name: Package release artifacts (placeholder)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist-release
+          # Placeholder artifact for workflow wiring; replace with real packaged binaries.
+          cp dist/main.js "dist-release/nametag-linux-x64-v${VERSION}.js"
+          echo "Replace placeholder packaging with real per-platform single-file binaries."
+
+      - name: Write signing key
+        shell: bash
+        env:
+          MANIFEST_SIGNING_PRIVATE_KEY_PEM: ${{ secrets.MANIFEST_SIGNING_PRIVATE_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$MANIFEST_SIGNING_PRIVATE_KEY_PEM" > "$RUNNER_TEMP/manifest.key"
+
+      # TODO: Generate one manifest that includes all platform assets you publish.
+      # This example shows the pattern for a single asset; extend it to emit one
+      # manifest containing every OS/arch artifact.
+      - name: Generate signed manifest (placeholder single asset)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          ASSET="dist-release/nametag-linux-x64-v${VERSION}.js"
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}"
+          npm run dev:generate-fixture-manifest -- \
+            --version "$VERSION" \
+            --asset "$ASSET" \
+            --out dist-release \
+            --base-url "$BASE_URL" \
+            --os linux \
+            --arch x64 \
+            --private-key "$RUNNER_TEMP/manifest.key"
+
+      - name: Cleanup signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/manifest.key"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
