@@ -16,7 +16,10 @@
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "dev:update-server": "tsx scripts/dev-update-server.ts",
     "dev:generate-fixture-manifest": "tsx scripts/generate-fixture-manifest.ts",
-    "release:manifest": "tsx scripts/generate-release-manifest.ts"
+    "release:manifest": "tsx scripts/generate-release-manifest.ts",
+    "release:patch": "npm version patch -m \"Release v%s\" && git push --follow-tags",
+    "release:minor": "npm version minor -m \"Release v%s\" && git push --follow-tags",
+    "release:major": "npm version major -m \"Release v%s\" && git push --follow-tags"
   },
   "dependencies": {
     "semver": "^7.7.1",
