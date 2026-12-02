@@ -10,6 +10,7 @@ export const ReleaseAssetSchema = z.object({
 
 export const ManifestSchema = z.object({
   schemaVersion: z.literal(1),
+  keyId: z.string().min(1).optional(),
   version: z.string().min(1),
   channel: z.string().default("stable"),
   releasedAt: z.string().datetime(),

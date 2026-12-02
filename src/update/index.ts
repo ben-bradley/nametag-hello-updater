@@ -79,10 +79,9 @@ export async function maybeRunUpdater(): Promise<void> {
     });
 
     // Remaining implementation sequence:
-    // 1. Verify manifest signature (manifest.json.sig) before trusting manifest
-    // 2. stagedPath = await stageVersion(stagingPath, targetVersion)
-    // 3. await saveUpdateState({ ..., status: "pending-switch", ... })
-    // 4. await applyStagedUpdate(targetVersion)  // spawns helper and exits
+    // 1. stagedPath = await stageVersion(stagingPath, targetVersion)
+    // 2. await saveUpdateState({ ..., status: "pending-switch", ... })
+    // 3. await applyStagedUpdate(targetVersion)  // spawns helper and exits
     logger.info("update downloaded and verified; stage/apply not yet implemented", {
       targetVersion,
       stagingPath,
