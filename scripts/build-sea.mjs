@@ -1,6 +1,17 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { build } from "esbuild";
+import { inject } from "postject";
+
+process.on("uncaughtException", (err) => {
+  console.error(err);
+  process.exit(1);
+});
+process.on("unhandledRejection", (err) => {
+  console.error(err);
+  process.exit(1);
+});
 
 function arg(name, fallback) {
   const idx = process.argv.indexOf(name);
@@ -18,17 +29,16 @@ const outPath = path.resolve(root, outName);
 
 fs.mkdirSync(distDir, { recursive: true });
 
-run(process.execPath, [
-  path.join(root, "node_modules", "esbuild", "bin", "esbuild"),
-  "src/main.ts",
-  "--bundle",
-  "--platform=node",
-  "--format=cjs",
-  "--outfile=" + bundlePath,
-  "--target=node22",
-  "--define:__APP_VERSION__=" + JSON.stringify(pkg.version),
-  "--log-level=warning",
-]);
+await build({
+  entryPoints: [path.join(root, "src", "main.ts")],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outfile: bundlePath,
+  target: "node22",
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  logLevel: "warning",
+});
 
 fs.writeFileSync(
   configPath,
@@ -49,20 +59,10 @@ if (process.platform === "darwin") {
   }
 }
 
-const postjectArgs = [
-  path.join(root, "node_modules", "postject", "dist", "cli.js"),
-  outPath,
-  "NODE_SEA_BLOB",
-  blobPath,
-  "--sentinel-fuse",
-  "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2",
-];
-
-if (process.platform === "darwin") {
-  postjectArgs.push("--macho-segment-name", "NODE_SEA");
-}
-
-run(process.execPath, postjectArgs);
+await inject(outPath, "NODE_SEA_BLOB", fs.readFileSync(blobPath), {
+  sentinelFuse: "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2",
+  ...(process.platform === "darwin" ? { machoSegmentName: "NODE_SEA" } : {}),
+});
 
 if (process.platform === "darwin") {
   try {
