@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     # Recommended: configure a protected "release" environment with required reviewers
     # and store MANIFEST_SIGNING_PRIVATE_KEY_PEM as an environment secret.
-    # environment: release
+    environment: release
 
     steps:
       - name: Checkout
