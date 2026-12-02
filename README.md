@@ -8,13 +8,15 @@ The current app behavior is intentionally simple:
 Hello, World! (version X.Y.Z)
 ```
 
-On startup, the app can check GitHub Releases for a newer signed manifest, prompt the user for approval, download and verify the update, stage it locally, and hand off to a helper process to switch versions.
+On startup, the app checks GitHub Releases for a newer signed manifest (with a timeout so network issues don't block startup), prompts the user for approval, downloads and verifies the update, stages it locally, and hands off to a helper process to switch versions before running normal app behavior.
 
 ## Status
 
 This is a working scaffold with core update primitives implemented and tested. Some deployment/packaging pieces are still intentionally lightweight (see [Known limitations](#known-limitations)).
 
 ## Quick start
+
+### Run from source
 
 ```powershell
 npm install
@@ -29,6 +31,26 @@ npm test -- --runInBand
 npm run build
 npm start
 ```
+
+### See the self-update in action (GitHub Releases)
+
+1. Download a release asset for your platform from [GitHub Releases](https://github.com/ben-bradley/nametag-hello-updater/releases) - pick an older release (for example `v1.0.1`) so there is a newer version to update to.
+2. Run it from a clean test directory. Optionally set `NAMETAG_HOME` to keep the test isolated:
+
+   ```powershell
+   $env:NAMETAG_HOME = "$PWD\.nametag-test"
+   .\nametag-win32-x64.exe
+   ```
+
+3. The packaged binary bootstraps a stable install under `NAMETAG_HOME` (`bin/nametag(.exe)`, `versions/`, `current.json`) and then checks GitHub Releases.
+4. When prompted, choose `y` to install the update. The app downloads, verifies, stages, and hands off; the stable launcher relaunches the newly active version in the same terminal.
+5. Run the stable launcher again to confirm it starts the updated version:
+
+   ```powershell
+   & "$env:NAMETAG_HOME\bin\nametag.exe" --no-update
+   ```
+
+> Note: this launcher/bootstrap flow requires binaries built with the stable-launcher code. Older published release binaries may update into `versions/` without the `bin/` launcher bootstrap.
 
 ## How updates work
 

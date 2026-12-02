@@ -46,17 +46,19 @@ async function main(): Promise<void> {
   const recovery = await beginStartupRecovery();
   if (recovery === "rolling-back") return;
 
+  // Check for updates before running app behavior so old code doesn't execute
+  // when a user accepts an available update. Check has a timeout to avoid
+  // blocking startup when the network is unavailable.
+  if (!args.has("--no-update")) {
+    const handingOff = await maybeRunUpdater();
+    if (handingOff) return;
+  }
+
   // Normal program behavior.
   await runApp();
 
   // Mark a newly launched staged version as confirmed only after startup succeeds.
   await confirmUpdateOnStartup();
-
-  // Background/self-update check. In a real app this would be scheduled with
-  // jitter/backoff; here we run one check after startup.
-  if (!args.has("--no-update")) {
-    await maybeRunUpdater();
-  }
 }
 
 function readArgValue(name: string): string | undefined {

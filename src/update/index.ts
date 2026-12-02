@@ -12,10 +12,12 @@ import { stageVersion } from "./stage.js";
 import { verifySha256 } from "./verify.js";
 
 /**
- * Runs the updater state machine after normal app startup.
+ * Runs the updater state machine before normal app behavior.
+ *
+ * Returns true when a handoff has been initiated and the process will exit.
  *
  * Stage progression:
- *   idle/available -> check manifest/signature
+ *   idle/available -> check manifest/signature (with timeout)
  *   available      -> user approves install
  *   downloaded     -> asset downloaded to staging (transient; we verify immediately)
  *   verified       -> SHA-256 matches manifest
@@ -26,7 +28,7 @@ import { verifySha256 } from "./verify.js";
  *   staged + target == APP_VERSION -> confirm after successful startup
  *   too many failed boots          -> roll back to previous version
  */
-export async function maybeRunUpdater(): Promise<void> {
+export async function maybeRunUpdater(): Promise<boolean> {
   const state = await loadUpdateState(APP_VERSION);
 
   try {
@@ -43,7 +45,7 @@ export async function maybeRunUpdater(): Promise<void> {
         lastError: undefined,
       });
       logger.info("no update available");
-      return;
+      return false;
     }
 
     // Stage 2: Approval - require explicit user consent before mutating install state.
@@ -62,7 +64,7 @@ export async function maybeRunUpdater(): Promise<void> {
         lastCheckedAt: new Date().toISOString(),
       });
       logger.info("user declined update", { targetVersion });
-      return;
+      return false;
     }
 
     // Stage 3: Download - stream artifact to staging/<version>-<asset>.part, then rename.
@@ -106,6 +108,7 @@ export async function maybeRunUpdater(): Promise<void> {
     // Stage 6: Apply/handoff - spawn helper, wait for old process exit, switch current, relaunch.
     // The helper exits this process; startup recovery confirms after the new version boots.
     await applyStagedUpdate(targetVersion);
+    return true;
   } catch (err) {
     // Any failure keeps the current version running and records the error for diagnostics.
     const message = err instanceof Error ? err.message : String(err);
@@ -117,5 +120,6 @@ export async function maybeRunUpdater(): Promise<void> {
       lastCheckedAt: new Date().toISOString(),
     });
     logger.warn("update failed; continuing with current version", { error: message });
+    return false;
   }
 }
